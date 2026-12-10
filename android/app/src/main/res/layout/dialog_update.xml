@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forced-update dialog (full-screen, blocking). Shown when version.json
+     reports a newer versionCode. The game behind it is not playable.
+     "Update Now" opens the update link; pressing Back (or dismissing)
+     closes the game — the player must install the new version to play. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="32dp"
+    android:background="#FFF6E3">
+
+    <TextView
+        android:id="@+id/updateTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="🎉 New version available!"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:textColor="@color/zoo_navy"
+        android:gravity="center" />
+
+    <TextView
+        android:id="@+id/updateMessage"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="A new version of Magic Zoo is ready. Please install it to keep playing."
+        android:textSize="16sp"
+        android:textColor="@color/zoo_grey"
+        android:gravity="center" />
+
+    <Button
+        android:id="@+id/updateNowButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="28dp"
+        android:text="⬇ Update Now"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:backgroundTint="@color/zoo_green"
+        android:textColor="@color/white" />
+
+    <Button
+        android:id="@+id/updateLaterButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Later"
+        android:textSize="16sp"
+        android:visibility="gone"
+        android:backgroundTint="@color/zoo_grey"
+        android:textColor="@color/white" />
+
+</LinearLayout>
