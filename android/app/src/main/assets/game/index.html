@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Magic Zoo</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ HOME ============ -->
+  <section id="homeScreen">
+    <div class="home-top">
+      <img id="homeIcon" src="icon.webp" alt="Magic Zoo icon">
+      <h1 class="game-title">Magic Zoo</h1>
+      <div class="tagline">🐾 Animal Tile Matching Game 🐾</div>
+    </div>
+    <img id="ladyHome" src="lady.webp" alt="Dancing lady">
+    <button id="playBtn">▶ PLAY</button>
+    <div class="home-row">
+      <button id="dailyGiftBtn" class="home-btn">🎁 Daily Gift</button>
+      <button id="howBtn" class="home-btn">❓ How to Play</button>
+    </div>
+    <div class="home-row">
+      <button id="musicToggle" class="home-btn small">🎵 Music: On</button>
+      <button id="sfxToggle" class="home-btn small">🔊 Sound: On</button>
+    </div>
+    <button id="privacyBtn">🔒 Privacy Policy</button>
+    <div id="levelGrid"></div>
+  </section>
+
+  <!-- ============ LEVEL ============ -->
+  <section id="levelScreen" class="hidden">
+    <div id="topBar">
+      <button id="exitBtn" class="icon-btn">✖ Exit</button>
+      <div id="levelLabel">Level 1 — A</div>
+      <div id="scoreBox">⭐ <span id="score">0</span></div>
+      <div id="timerBox">⏱ <span id="timer">5:00</span></div>
+      <button id="pauseBtn" class="icon-btn">⏸ Pause</button>
+    </div>
+    <div id="tray"></div>
+    <div id="boardWrap">
+      <img id="ladyMini" src="lady.webp" alt="Lady">
+      <div id="board"></div>
+    </div>
+    <div id="deleteHint" class="hidden">👆 Tap a tile to delete it — tap Delete again to cancel</div>
+    <!-- Reserved for a future AdMob banner (v1 ships without ads). -->
+    <div id="adSlot"></div>
+    <div id="lifelines">
+      <button id="chanceBtn" class="life-btn">↩️ Chance <span class="count">10</span></button>
+      <button id="deleteBtn" class="life-btn">❌ Delete <span class="count">10</span></button>
+      <button id="shuffleBtn" class="life-btn">🔀 Shuffle <span class="count">10</span></button>
+    </div>
+  </section>
+
+  <!-- ============ POPUP OVERLAY ============ -->
+  <div id="overlay" class="hidden"><div id="popup"></div></div>
+
+</div>
+<script src="logic.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
