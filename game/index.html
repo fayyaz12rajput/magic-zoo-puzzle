@@ -16,7 +16,7 @@
       <h1 class="game-title">Magic Zoo</h1>
       <div class="tagline">🐾 Animal Tile Matching Game 🐾</div>
     </div>
-    <img id="ladyHome" src="lady.webp" alt="Dancing lady">
+    <div id="ladyHome" aria-label="Magic Zoo lady"></div>
     <button id="playBtn">▶ PLAY</button>
     <div class="home-row">
       <button id="dailyGiftBtn" class="home-btn">🎁 Daily Gift</button>
@@ -41,7 +41,6 @@
     </div>
     <div id="tray"></div>
     <div id="boardWrap">
-      <img id="ladyMini" src="lady.webp" alt="Lady">
       <div id="board"></div>
     </div>
     <div id="deleteHint" class="hidden">👆 Tap a tile to delete it — tap Delete again to cancel</div>
@@ -52,6 +51,11 @@
       <button id="deleteBtn" class="life-btn">❌ Delete <span class="count">10</span></button>
       <button id="shuffleBtn" class="life-btn">🔀 Shuffle <span class="count">10</span></button>
     </div>
+    <!-- The lady dances here, in the free space at the bottom (side).
+         Transparent video: game/lady.webm (see fairy.js). -->
+    <div id="fairyStrip">
+      <div id="ladyMini" aria-label="Magic Zoo lady"></div>
+    </div>
   </section>
 
   <!-- ============ POPUP OVERLAY ============ -->
@@ -59,6 +63,7 @@
 
 </div>
 <script src="logic.js"></script>
+<script src="fairy.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

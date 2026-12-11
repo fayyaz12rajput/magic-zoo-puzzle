@@ -151,6 +151,18 @@
 
   /* ---------------- Game state ---------------- */
   var game = null;       /* current L.Game instance */
+  var ladyHome = null, ladyMini = null; /* lady video slots (fairy.js) */
+  function initLadies() {
+    /* The lady is a transparent-background video (game/lady.webm,
+       supplied from Muhammad's video). If the file is not there yet,
+       the slots hide gracefully — the game still works, just no lady. */
+    try {
+      if (typeof window.createLady === 'function') {
+        ladyHome = window.createLady($('ladyHome'));
+        ladyMini = window.createLady($('ladyMini'));
+      }
+    } catch (e) { ladyHome = null; ladyMini = null; }
+  }
   var currentLevel = 1;
   var timerInterval = null;
   var remainingSeconds = 0;
@@ -229,7 +241,6 @@
     popupOpen = null;
     show('levelScreen');
     $('levelLabel').textContent = def.display;
-    $('ladyMini').classList.remove('cheer');
     renderAll();
     startTimer();
   }
@@ -273,24 +284,25 @@
     board.innerHTML = '';
     if (!game) return;
     var def = game.def;
-    var rows = def.pattern.length;
-    var cols = 0;
-    def.pattern.forEach(function (r) { cols = Math.max(cols, r.length); });
-    var wrap = $('boardWrap');
-    var availW = Math.min(wrap.clientWidth || 360, 520);
-    var availH = Math.max(220, Math.min(window.innerHeight * 0.46, 460));
-    var size = Math.max(26, Math.min(Math.floor(availW / cols), Math.floor(availH / rows), 64));
-    board.style.width = (cols * size) + 'px';
-    board.style.height = (rows * size) + 'px';
+    var rows = def.rows, cols = def.cols, maxLayer = def.layers - 1;
+    /* Tiles keep the v1.0 size: 46x56px, FIXED on every level (never
+       shrunk to fit more tiles). The grid is identical on every layer,
+       stacked directly like bricks; each upper layer is shifted a few
+       px up-left (SHIFT/LIFT) so the stack reads as 3D depth and the
+       buried tiles peek out. z-index puts higher layers on top. */
+    var TILE_W = 46, TILE_H = 56, PITCH_X = 49, PITCH_Y = 59;
+    var SHIFT = 4, LIFT = 5;
+    board.style.width = ((cols - 1) * PITCH_X + TILE_W + maxLayer * SHIFT) + 'px';
+    board.style.height = ((rows - 1) * PITCH_Y + TILE_H + maxLayer * LIFT) + 'px';
     board.classList.toggle('delete-mode', game.deleteArmed);
     game.board.forEach(function (tile) {
       var d = tileEl(tile, false);
-      d.style.width = (size - 3) + 'px';
-      d.style.height = (size - 3) + 'px';
-      d.style.left = (tile.col * size + 1) + 'px';
-      d.style.top = (tile.row * size + 1) + 'px';
-      d.style.fontSize = Math.floor(size * 0.52) + 'px';
-      if (tile.layer === 1) d.classList.add('layer1');
+      d.style.width = TILE_W + 'px';
+      d.style.height = TILE_H + 'px';
+      d.style.left = (tile.col * PITCH_X + (maxLayer - tile.layer) * SHIFT) + 'px';
+      d.style.top = (tile.row * PITCH_Y + (maxLayer - tile.layer) * LIFT) + 'px';
+      d.style.fontSize = '30px';
+      d.style.zIndex = tile.layer + 1;
       d.addEventListener('click', function () { onTileTap(tile.id); });
       board.appendChild(d);
     });
@@ -335,10 +347,9 @@
     $('sfxToggle').textContent = save.sfxOn ? '🔊 Sound: On' : '🔊 Sound: Off';
   }
   function ladyCheer() {
-    var lady = $('ladyMini');
-    lady.classList.remove('cheer');
-    void lady.offsetWidth; /* restart animation */
-    lady.classList.add('cheer');
+    /* The lady cheers on a match: a happy pulse (fairy.js). */
+    if (ladyMini && ladyMini.cheer) ladyMini.cheer();
+    if (ladyHome && ladyHome.cheer) ladyHome.cheer();
   }
 
   /* ---------------- Gameplay actions ---------------- */
@@ -591,6 +602,7 @@
       if (e.target === $('overlay') && popupOpen === 'how') closePopup();
     });
     window.addEventListener('resize', function () { if (game) renderBoard(); });
+    initLadies(); /* lady video mascot (Home + in-game bottom) */
     showHome();
     if (save.musicOn) { /* music starts on first tap (autoplay policy) */ }
   }
