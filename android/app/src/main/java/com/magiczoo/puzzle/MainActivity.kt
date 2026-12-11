@@ -18,6 +18,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.MobileAds
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -47,10 +51,13 @@ class MainActivity : AppCompatActivity() {
         const val VERSION_URL =
             "https://raw.githubusercontent.com/fayyaz12rajput/magic-zoo-puzzle/main/version.json"
         const val CHECK_TIMEOUT_MS = 3000
+        // AdMob banner ad unit "Magic Zoo Banner" (Dec 11 2026).
+        const val BANNER_AD_UNIT_ID = "ca-app-pub-7211548122441212/8096213798"
     }
 
     private lateinit var webView: WebView
     private lateinit var errorView: View
+    private var adView: AdView? = null
 
     private var updateCheckRunning = false
     private var updateDialogShowing = false
@@ -71,6 +78,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         setupWebView()
+        setupBannerAd()
 
         // Back button: let the game handle it first (close a popup, show
         // the exit confirm). The game answers 'handled' or 'exit'.
@@ -99,17 +107,41 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        adView?.resume()
         checkForUpdate()
     }
 
     override fun onPause() {
+        adView?.pause()
         webView.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
+        adView?.destroy()
         webView.destroy()
         super.onDestroy()
+    }
+
+    /**
+     * AdMob banner anchored at the bottom (v1.4). The layout reserves the
+     * space below the WebView, so the ad never covers game controls.
+     * Adaptive size fits the screen width. If no ad fills, the container
+     * simply stays empty and the game plays normally.
+     */
+    private fun setupBannerAd() {
+        MobileAds.initialize(this) {}
+        val container = findViewById<android.widget.FrameLayout>(R.id.adContainer)
+        val ad = AdView(this)
+        ad.adUnitId = BANNER_AD_UNIT_ID
+        val widthDp = (resources.displayMetrics.widthPixels /
+            resources.displayMetrics.density).toInt()
+        ad.setAdSize(
+            AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this, widthDp)
+        )
+        container.addView(ad)
+        adView = ad
+        ad.loadAd(AdRequest.Builder().build())
     }
 
     @SuppressLint("SetJavaScriptEnabled")
