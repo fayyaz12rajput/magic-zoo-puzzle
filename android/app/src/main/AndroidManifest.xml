@@ -33,6 +33,12 @@
             </intent-filter>
         </activity>
 
+    
+        <!-- Google AdMob app ID (Magic Zoo, added Dec 11 2026). -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-7211548122441212~6008785700" />
+
     </application>
 
 </manifest>
