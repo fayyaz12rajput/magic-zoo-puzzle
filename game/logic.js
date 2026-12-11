@@ -7,7 +7,12 @@
 })(typeof self !== 'undefined' ? self : this, function () {
 'use strict';
 
-/* ---------------- Tile types ---------------- */
+/* ---------------- Tile types (36 — v1.2 variety) ----------------
+   Muhammad (Dec 11, 12:00 PKT, reference screenshots): varied things,
+   not all animals at the start, and each type used only 2-3 times
+   (max 3 pairs per type — see buildPairs). 12 animals + 8 birds/
+   flyers + 10 fruits + 6 nature/magic = 36 types. Star and Rainbow
+   emoji are NOT regular tiles (they are specials below). */
 var ANIMALS = [
   { key: 'lion',     name: 'Lion',     emoji: '🦁' },
   { key: 'tiger',    name: 'Tiger',    emoji: '🐯' },
@@ -16,18 +21,43 @@ var ANIMALS = [
   { key: 'monkey',   name: 'Monkey',   emoji: '🐵' },
   { key: 'zebra',    name: 'Zebra',    emoji: '🦓' },
   { key: 'giraffe',  name: 'Giraffe',  emoji: '🦒' },
-  { key: 'bear',     name: 'Bear',     emoji: '🐻' }
+  { key: 'bear',     name: 'Bear',     emoji: '🐻' },
+  { key: 'fox',      name: 'Fox',      emoji: '🦊' },
+  { key: 'rabbit',   name: 'Rabbit',   emoji: '🐰' },
+  { key: 'frog',     name: 'Frog',     emoji: '🐸' },
+  { key: 'turtle',   name: 'Turtle',   emoji: '🐢' }
 ];
 var BIRDS = [
-  { key: 'parrot',   name: 'Parrot',   emoji: '🦜' },
-  { key: 'owl',      name: 'Owl',      emoji: '🦉' },
-  { key: 'eagle',    name: 'Eagle',    emoji: '🦅' },
-  { key: 'penguin',  name: 'Penguin',  emoji: '🐧' },
-  { key: 'flamingo', name: 'Flamingo', emoji: '🦩' },
-  { key: 'peacock',  name: 'Peacock',  emoji: '🦚' },
-  { key: 'duck',     name: 'Duck',     emoji: '🦆' }
+  { key: 'parrot',    name: 'Parrot',    emoji: '🦜' },
+  { key: 'owl',       name: 'Owl',       emoji: '🦉' },
+  { key: 'eagle',     name: 'Eagle',     emoji: '🦅' },
+  { key: 'penguin',   name: 'Penguin',   emoji: '🐧' },
+  { key: 'flamingo',  name: 'Flamingo',  emoji: '🦩' },
+  { key: 'peacock',   name: 'Peacock',   emoji: '🦚' },
+  { key: 'duck',      name: 'Duck',      emoji: '🦆' },
+  { key: 'butterfly', name: 'Butterfly', emoji: '🦋' }
 ];
-var TILE_TYPES = ANIMALS.concat(BIRDS);
+var FRUITS = [
+  { key: 'strawberry', name: 'Strawberry', emoji: '🍓' },
+  { key: 'watermelon', name: 'Watermelon', emoji: '🍉' },
+  { key: 'cherries',   name: 'Cherries',   emoji: '🍒' },
+  { key: 'grapes',     name: 'Grapes',     emoji: '🍇' },
+  { key: 'lemon',      name: 'Lemon',      emoji: '🍋' },
+  { key: 'apple',      name: 'Apple',      emoji: '🍎' },
+  { key: 'banana',     name: 'Banana',     emoji: '🍌' },
+  { key: 'orange',     name: 'Orange',     emoji: '🍊' },
+  { key: 'peach',      name: 'Peach',      emoji: '🍑' },
+  { key: 'pear',       name: 'Pear',       emoji: '🍐' }
+];
+var NATURE = [
+  { key: 'moon',      name: 'Moon',      emoji: '🌙' },
+  { key: 'flower',    name: 'Flower',    emoji: '🌸' },
+  { key: 'gem',       name: 'Gem',       emoji: '💎' },
+  { key: 'crown',     name: 'Crown',     emoji: '👑' },
+  { key: 'mushroom',  name: 'Mushroom',  emoji: '🍄' },
+  { key: 'sunflower', name: 'Sunflower', emoji: '🌻' }
+];
+var TILE_TYPES = ANIMALS.concat(BIRDS, FRUITS, NATURE); /* 36 types */
 var SPECIALS = [
   { key: 'magnet',    name: 'Magnet',    emoji: '🧲' },
   { key: 'bomb',      name: 'Bomb',      emoji: '💣' },
@@ -36,8 +66,12 @@ var SPECIALS = [
   { key: 'rainbow',   name: 'Rainbow',   emoji: '🌈' }
 ];
 
-/* ---------------- Helpers ---------------- */
-function cellKey(row, col, layer) { return row + ',' + col + ',' + layer; }
+/* ---------------- Helpers ----------------
+   Board coordinates are in HALF-TILE units: a tile is 2 units wide and
+   2 units tall, anchored at integer (x, y). Odd layers are shifted by
+   1 unit (half a tile) right and down, so upper tiles straddle the
+   seams of the tiles below, Mahjong-style. */
+function cellKey(x, y, layer) { return x + ',' + y + ',' + layer; }
 function shuffle(arr, rng) {
   var a = arr.slice();
   for (var i = a.length - 1; i > 0; i--) {
@@ -58,28 +92,48 @@ function mulberry32(seed) {
 }
 
 /* A cell is free to be REMOVED (forward play) or PLACED (reverse deal)
-   when: nothing sits on top of it (layer+1 same cell empty in the set)
-   AND at least one long side is free (left or right neighbour at the
-   same layer not in the set). `occupied` is a Set of cell keys. */
-function cellIsFree(row, col, layer, occupied) {
-  if (occupied.has(cellKey(row, col, layer + 1))) return false;
-  var leftTaken = occupied.has(cellKey(row, col - 1, layer));
-  var rightTaken = occupied.has(cellKey(row, col + 1, layer));
+   when: no tile in the layer above OVERLAPS it (with the half-tile
+   offset an upper tile overlaps up to 4 lower tiles — any overlap
+   blocks) AND at least one long side is free (no same-layer tile
+   touching its left or right side with vertical overlap).
+   `occupied` is a Set of cell keys. */
+function cellIsFree(x, y, layer, occupied) {
+  var dx, dy;
+  for (dx = -1; dx <= 1; dx++)
+    for (dy = -1; dy <= 1; dy++)
+      if (occupied.has(cellKey(x + dx, y + dy, layer + 1))) return false;
+  var leftTaken = false, rightTaken = false;
+  for (dy = -1; dy <= 1; dy++) {
+    if (occupied.has(cellKey(x - 2, y + dy, layer))) leftTaken = true;
+    if (occupied.has(cellKey(x + 2, y + dy, layer))) rightTaken = true;
+  }
   return !leftTaken || !rightTaken;
 }
+/* Is this cell covered by any tile in the layer above? (For rendering:
+   covered faces are dimmed/hidden so the player cannot read what is
+   underneath — suspense about the next card.) */
+function cellIsCovered(x, y, layer, occupied) {
+  for (var dx = -1; dx <= 1; dx++)
+    for (var dy = -1; dy <= 1; dy++)
+      if (occupied.has(cellKey(x + dx, y + dy, layer + 1))) return true;
+  return false;
+}
 
-/* ---------------- Board layout: stacked grid (bricks) ----------------
-   v2 corrected (Dec 11, 2026 — Muhammad's corrections on the redesign):
-   the board is a proper GRID of rows x columns (never a single line,
-   never a stepped pyramid). Every LAYER is the SAME full grid, stacked
-   DIRECTLY on top of the layer below, like bricks — until the tile on
-   top is removed, the tile below it cannot be opened. That stacking IS
-   the difficulty. Layers: 3 at the start (L1-18), 4 in the middle
-   (L19-37), 5 at the end (L38-56). Tiles keep the v1.0 size (46x56px,
-   fixed in game.js/style.css — never shrunk). Tile counts rise from
-   60 (L1) to 180 (L56), always even (pairs). The level NAMES (letters
-   A-Z, shapes, numbers 1-20) are kept, but the board no longer draws
-   the letter/shape/number — the grid + layers are the priority. */
+/* ---------------- Board layout: staggered styled stacks ----------------
+   v1.2 (Dec 11, 2026 — Muhammad's reference screenshots: Mahjong
+   "Match 3 Tiles" + fruit tile Level 15). The board is NOT a plain
+   aligned rectangle: each layer is a STYLED SHAPE (row lengths vary —
+   rounded / waist / hourglass silhouettes, three variants per size
+   rotating by level), and odd layers are shifted HALF A TILE right
+   and down so upper tiles straddle the seams below, overlapping up
+   to 4 lower tiles. Until every overlapping tile above is removed,
+   the tile below cannot open — that stacking IS the difficulty, and
+   covered faces are dimmed so the player cannot read what is
+   underneath (suspense about the next card).
+   Layers: 3 at the start (L1-18), 4 in the middle (L19-37), 5 at the
+   end (L38-56). Tiles keep the small v1.0 size (46x56px in
+   game.js/style.css). Counts rise 60 (L1) -> 170 (L56), always even.
+   Level NAMES (letters A-Z, shapes, numbers 1-20) are kept. */
 /* Shape names/emojis for levels 27-36 (Level 30 = Star). */
 var SHAPE_NAMES = [
   { name: 'Heart',     emoji: '❤️' },
@@ -93,38 +147,58 @@ var SHAPE_NAMES = [
   { name: 'Crown',     emoji: '👑' },
   { name: 'House',     emoji: '🏠' }
 ];
-/* Per-level grid footprint: rows x cols, identical on every layer.
-   Grid grows 4x5 -> 6x6 (max 6 cols so 46px tiles fit a 360px phone);
-   layers grow 3 -> 4 -> 5. Counts: L1=60, L10=72, L26=120, L30=144,
-   L56=180 — even and non-decreasing across all 56 levels. */
+/* Styled silhouettes: row lengths per layer (rows are centred).
+   Three variants per size rotate by level so boards do not all look
+   the same. Every variant sums to its size (tiles per layer). */
+var SHAPE_VARIANTS = {
+  20: [[3, 5, 5, 4, 3], [4, 5, 4, 5, 2], [2, 5, 5, 5, 3]],
+  24: [[4, 5, 6, 5, 4], [3, 6, 6, 6, 3], [5, 6, 4, 6, 3]],
+  30: [[4, 5, 6, 6, 5, 4], [3, 6, 6, 6, 6, 3], [6, 5, 4, 4, 5, 6]],
+  34: [[5, 6, 6, 6, 6, 5], [6, 6, 5, 5, 6, 6], [4, 6, 6, 6, 6, 6]]
+};
+/* Per-level footprint bands: shape size (tiles per layer) x layers.
+   Counts: L1=60, L10=72, L26=120, L30=136, L56=170 — even and
+   non-decreasing. Max 6 cols / 6 rows so 46px tiles plus the
+   half-tile layer offset still fit a 360px phone. */
 var LEVEL_LAYOUTS = (function () {
   var bands = [
-    { to: 7,  rows: 4, cols: 5, layers: 3 },  /* L1-7   = 60  */
-    { to: 13, rows: 4, cols: 6, layers: 3 },  /* L8-13  = 72  */
-    { to: 18, rows: 5, cols: 6, layers: 3 },  /* L14-18 = 90  */
-    { to: 24, rows: 4, cols: 6, layers: 4 },  /* L19-24 = 96  */
-    { to: 29, rows: 5, cols: 6, layers: 4 },  /* L25-29 = 120 */
-    { to: 37, rows: 6, cols: 6, layers: 4 },  /* L30-37 = 144 */
-    { to: 46, rows: 5, cols: 6, layers: 5 },  /* L38-46 = 150 */
-    { to: 56, rows: 6, cols: 6, layers: 5 }   /* L47-56 = 180 */
+    { to: 7,  shape: 20, layers: 3 },  /* L1-7   = 60  */
+    { to: 13, shape: 24, layers: 3 },  /* L8-13  = 72  */
+    { to: 18, shape: 30, layers: 3 },  /* L14-18 = 90  */
+    { to: 24, shape: 24, layers: 4 },  /* L19-24 = 96  */
+    { to: 29, shape: 30, layers: 4 },  /* L25-29 = 120 */
+    { to: 37, shape: 34, layers: 4 },  /* L30-37 = 136 */
+    { to: 46, shape: 30, layers: 5 },  /* L38-46 = 150 */
+    { to: 56, shape: 34, layers: 5 }   /* L47-56 = 170 */
   ];
   var out = [];
   bands.forEach(function (b) {
-    while (out.length < b.to)
-      out.push({ rows: b.rows, cols: b.cols, layers: b.layers });
+    while (out.length < b.to) {
+      var variants = SHAPE_VARIANTS[b.shape];
+      var shape = variants[out.length % variants.length];
+      var cols = Math.max.apply(null, shape);
+      out.push({ rows: shape.length, cols: cols, layers: b.layers,
+        shape: shape, shapeCells: b.shape, cells: b.shape * b.layers });
+    }
   });
   return out;
 })();
-/* Build the cell list for a stacked grid: `layers` copies of the same
-   rows x cols rectangle, layer 0 at the bottom. Cells are
-   {row, col, layer}. Every upper-layer cell sits DIRECTLY above the
-   same (row, col) cell below it — brick on brick. */
-function gridCells(rows, cols, layers) {
+/* Build the cell list for a styled shape: `layers` copies of the same
+   silhouette (layer 0 at the bottom), rows centred, odd layers
+   shifted half a tile (1 half-unit) right and down. Cells are
+   {row, col, layer, x, y} with x/y in half-tile units. */
+function shapeCells(shape, layers) {
+  var cols = Math.max.apply(null, shape);
   var cells = [];
-  for (var l = 0; l < layers; l++)
-    for (var r = 0; r < rows; r++)
-      for (var c = 0; c < cols; c++)
-        cells.push({ row: r, col: c, layer: l });
+  for (var l = 0; l < layers; l++) {
+    var phase = l % 2;
+    for (var r = 0; r < shape.length; r++) {
+      var start = (cols - shape[r]) + phase;
+      for (var c = 0; c < shape[r]; c++)
+        cells.push({ row: r, col: c, layer: l,
+          x: start + c * 2, y: r * 2 + phase });
+    }
+  }
   return cells;
 }
 /* ---------------- Level definitions (56) ---------------- */
@@ -141,7 +215,11 @@ function specialPairsForLevel(n) {
   return 3;
 }
 function typesUsedForLevel(n) {
-  return Math.min(4 + Math.floor((n - 1) / 4), 15);
+  /* Distinct regular types in the deal: as many as possible (variety),
+     capped by the 36 types available. L1 uses 30 types (1 pair each);
+     L56 uses all 36 (2-3 pairs each, never more than 3). */
+  var lay = LEVEL_LAYOUTS[n - 1];
+  return Math.min(TILE_TYPES.length, lay.cells / 2 - specialPairsForLevel(n));
 }
 function buildLevels() {
   var levels = [];
@@ -152,55 +230,89 @@ function buildLevels() {
     var lay = LEVEL_LAYOUTS[i];
     levels.push({ n: i + 1, section: 'letters', name: letter, emoji: letter,
       display: 'Level ' + (i + 1) + ' — ' + letter,
-      rows: lay.rows, cols: lay.cols, layers: lay.layers });
+      rows: lay.rows, cols: lay.cols, layers: lay.layers, shape: lay.shape });
   }
   for (j = 0; j < 10; j++) {
     var s = SHAPE_NAMES[j];
     var lay2 = LEVEL_LAYOUTS[26 + j];
     levels.push({ n: 27 + j, section: 'shapes', name: s.name, emoji: s.emoji,
       display: 'Level ' + (27 + j) + ' — ' + s.name,
-      rows: lay2.rows, cols: lay2.cols, layers: lay2.layers });
+      rows: lay2.rows, cols: lay2.cols, layers: lay2.layers, shape: lay2.shape });
   }
   for (k = 1; k <= 20; k++) {
     var lay3 = LEVEL_LAYOUTS[35 + k];
     levels.push({ n: 36 + k, section: 'numbers', name: String(k), emoji: String(k),
       display: 'Level ' + (36 + k) + ' — ' + k,
-      rows: lay3.rows, cols: lay3.cols, layers: lay3.layers });
+      rows: lay3.rows, cols: lay3.cols, layers: lay3.layers, shape: lay3.shape });
   }
   for (var l = 0; l < levels.length; l++) {
     var d = levels[l];
     d.specialPairs = specialPairsForLevel(d.n);
     d.typesUsed = typesUsedForLevel(d.n);
     d.timeLimit = timeLimitForLevel(d.n);
-    d.cells = d.rows * d.cols * d.layers;
+    d.cells = LEVEL_LAYOUTS[d.n - 1].cells;
   }
   return levels;
 }
 var LEVELS = buildLevels();
 function levelDef(n) { return LEVELS[n - 1]; }
 
-/* Build the list of cells for a level: the stacked grid. */
+/* Build the list of cells for a level: the styled staggered stack. */
 function buildCells(def) {
-  return gridCells(def.rows, def.cols, def.layers);
+  return shapeCells(def.shape, def.layers);
 }
 
-/* Build the pairs (each entry = one pair of identical tiles) for a level. */
+/* Build the pairs (each entry = one pair of identical tiles) for a
+   level. Variety rule (Muhammad): as many distinct types as possible
+   and NEVER more than 3 pairs of one type. Types are shuffled, then
+   pairs are dealt round-robin over all 36 types, so per-type pair
+   counts differ by at most 1 and the cap holds by construction
+   (max regular pairs is 82 at L56; ceil(82/36) = 3). Early levels
+   get 1 pair per type (L1: 30 pairs, 30 distinct types). */
 function buildPairs(def, rng) {
   var cells = buildCells(def);
   var totalPairs = cells.length / 2;
-  var animalPairs = totalPairs - def.specialPairs;
-  var types = TILE_TYPES.slice(0, def.typesUsed);
+  var regularPairs = totalPairs - def.specialPairs;
+  var types = shuffle(TILE_TYPES.slice(), rng);
   var pairs = [];
   var i;
-  for (i = 0; i < animalPairs; i++) {
+  for (i = 0; i < regularPairs; i++) {
     var t = types[i % types.length];
-    pairs.push({ kind: 'animal', key: t.key, emoji: t.emoji });
+    pairs.push({ kind: 'tile', key: t.key, emoji: t.emoji });
   }
   var specials = shuffle(SPECIALS.slice(), rng).slice(0, def.specialPairs);
   for (i = 0; i < specials.length; i++) {
     pairs.push({ kind: 'special', key: specials[i].key, emoji: specials[i].emoji });
   }
   return pairs;
+}
+
+/* Scatter pair-mates: reverse placement tends to deal mates side by
+   side, which looks plain and plays too easy. For each block of two
+   consecutive placed pairs in the same layer, swap the identities of
+   the middle two slots when that reduces side-by-side mates. The
+   slot sequence is unchanged, so reverse placement order is still a
+   valid removal order (mates now arrive B,A,B,A — tray peaks at 3),
+   and pair counts / repeat caps are untouched. */
+function scatterMates(tiles, placementOrder) {
+  var byId = {};
+  tiles.forEach(function (t) { byId[t.id] = t; });
+  function adjacent(a, b) {
+    return a.layer === b.layer && a.y === b.y && Math.abs(a.x - b.x) === 2;
+  }
+  for (var p = 0; p + 3 < placementOrder.length; p += 4) {
+    var a1 = byId[placementOrder[p]], a2 = byId[placementOrder[p + 1]];
+    var b1 = byId[placementOrder[p + 2]], b2 = byId[placementOrder[p + 3]];
+    if (!(a1.layer === a2.layer && a2.layer === b1.layer && b1.layer === b2.layer))
+      continue;
+    var before = (adjacent(a1, a2) ? 1 : 0) + (adjacent(b1, b2) ? 1 : 0);
+    var after = (adjacent(a1, b1) ? 1 : 0) + (adjacent(a2, b2) ? 1 : 0);
+    if (after < before) {
+      var tmp = { kind: a2.kind, key: a2.key, emoji: a2.emoji };
+      a2.kind = b1.kind; a2.key = b1.key; a2.emoji = b1.emoji;
+      b1.kind = tmp.kind; b1.key = tmp.key; b1.emoji = tmp.emoji;
+    }
+  }
 }
 
 /* Deal a level by REVERSE generation: start from an empty board and add
@@ -212,6 +324,7 @@ function dealLevel(def, rng) {
   rng = rng || Math.random;
   var cells = buildCells(def);
   var pairs = buildPairs(def, rng);
+  var allCellKeys = new Set(cells.map(function (c) { return cellKey(c.x, c.y, c.layer); }));
   var attempt, nextId;
   for (attempt = 0; attempt < 300; attempt++) {
     var order = shuffle(pairs, rng);
@@ -224,8 +337,8 @@ function dealLevel(def, rng) {
       for (var half = 0; half < 2; half++) {
         var occupied = new Set(placed.keys());
         var freeCells = cells.filter(function (c) {
-          return !placed.has(cellKey(c.row, c.col, c.layer)) &&
-            cellIsFree(c.row, c.col, c.layer, occupied);
+          return !placed.has(cellKey(c.x, c.y, c.layer)) &&
+            cellIsFree(c.x, c.y, c.layer, occupied);
         });
         if (freeCells.length === 0) { ok = false; break; }
         /* Pair-together: the second tile of a pair goes in the SAME
@@ -244,19 +357,23 @@ function dealLevel(def, rng) {
            GAP-SAFE cells only, then most-constrained first.
            Gap-safe: placing a tile must never strand an empty neighbour
            (both of the neighbour's long sides blocked = it can never be
-           placed). With full identical layers this is the one way a
+           placed). With staggered styled layers this is the one way a
            reverse deal can paint itself into a corner, so it is
-           filtered out whenever a safe cell exists. */
+           filtered out whenever a safe cell exists. Neighbours are
+           2 half-units away (one tile width); a neighbour only counts
+           if that cell exists in the shape. */
         var chooseCell = function (pool) {
           var minLayer = pool[0].layer;
           for (var m = 1; m < pool.length; m++)
             if (pool[m].layer < minLayer) minLayer = pool[m].layer;
           var layerCells = pool.filter(function (c) { return c.layer === minLayer; });
           var safeCells = layerCells.filter(function (c) {
-            var strandsLeft = !occupied.has(cellKey(c.row, c.col - 1, c.layer)) &&
-              occupied.has(cellKey(c.row, c.col - 2, c.layer));
-            var strandsRight = !occupied.has(cellKey(c.row, c.col + 1, c.layer)) &&
-              occupied.has(cellKey(c.row, c.col + 2, c.layer));
+            var strandsLeft = allCellKeys.has(cellKey(c.x - 2, c.y, c.layer)) &&
+              !occupied.has(cellKey(c.x - 2, c.y, c.layer)) &&
+              occupied.has(cellKey(c.x - 4, c.y, c.layer));
+            var strandsRight = allCellKeys.has(cellKey(c.x + 2, c.y, c.layer)) &&
+              !occupied.has(cellKey(c.x + 2, c.y, c.layer)) &&
+              occupied.has(cellKey(c.x + 4, c.y, c.layer));
             return !strandsLeft && !strandsRight;
           });
           var useCells = safeCells.length > 0 ? safeCells : layerCells;
@@ -267,8 +384,8 @@ function dealLevel(def, rng) {
           for (var f = 0; f < useCells.length; f++) {
             var cc = useCells[f];
             var occ = 0;
-            if (occupied.has(cellKey(cc.row, cc.col - 1, cc.layer))) occ++;
-            if (occupied.has(cellKey(cc.row, cc.col + 1, cc.layer))) occ++;
+            if (occupied.has(cellKey(cc.x - 2, cc.y, cc.layer))) occ++;
+            if (occupied.has(cellKey(cc.x + 2, cc.y, cc.layer))) occ++;
             if (occ > bestScore) { bestScore = occ; best = [cc]; }
             else if (occ === bestScore) best.push(cc);
           }
@@ -285,13 +402,16 @@ function dealLevel(def, rng) {
         var cell = choice.cell;
         if (half === 0) pairLayer = cell.layer;
         var tile = { id: nextId++, kind: order[p].kind, key: order[p].key,
-          emoji: order[p].emoji, row: cell.row, col: cell.col, layer: cell.layer };
-        placed.set(cellKey(cell.row, cell.col, cell.layer), tile);
+          emoji: order[p].emoji, row: cell.row, col: cell.col, layer: cell.layer,
+          x: cell.x, y: cell.y };
+        placed.set(cellKey(cell.x, cell.y, cell.layer), tile);
         placementOrder.push(tile.id);
       }
     }
     if (ok) {
-      return { tiles: Array.from(placed.values()), placementOrder: placementOrder,
+      var tiles = Array.from(placed.values());
+      scatterMates(tiles, placementOrder);
+      return { tiles: tiles, placementOrder: placementOrder,
         attempts: attempt + 1, fallback: false };
     }
   }
@@ -303,7 +423,8 @@ function dealLevel(def, rng) {
     for (var h = 0; h < 2; h++) {
       var cc = shuffledCells[q * 2 + h];
       tiles.push({ id: nextId++, kind: pairs[q].kind, key: pairs[q].key,
-        emoji: pairs[q].emoji, row: cc.row, col: cc.col, layer: cc.layer });
+        emoji: pairs[q].emoji, row: cc.row, col: cc.col, layer: cc.layer,
+        x: cc.x, y: cc.y });
     }
   }
   return { tiles: tiles, placementOrder: tiles.map(function (t) { return t.id; }),
@@ -334,11 +455,16 @@ function Game(def, lifelines, rng) {
 Game.prototype.occupiedSet = function () {
   var s = new Set();
   for (var i = 0; i < this.board.length; i++)
-    s.add(cellKey(this.board[i].row, this.board[i].col, this.board[i].layer));
+    s.add(cellKey(this.board[i].x, this.board[i].y, this.board[i].layer));
   return s;
 };
 Game.prototype.isFree = function (tile) {
-  return cellIsFree(tile.row, tile.col, tile.layer, this.occupiedSet());
+  return cellIsFree(tile.x, tile.y, tile.layer, this.occupiedSet());
+};
+/* Covered = any tile in the layer above overlaps this one. Covered
+   faces are dimmed in the UI so the player cannot read underneath. */
+Game.prototype.isCovered = function (tile) {
+  return cellIsCovered(tile.x, tile.y, tile.layer, this.occupiedSet());
 };
 Game.prototype.freeTiles = function () {
   var self = this;
@@ -477,7 +603,7 @@ Game.prototype.applySpecial = function (key) {
     var center = this.board[Math.floor(this.rng() * this.board.length)];
     var cluster = this.board.filter(function (t) {
       return t.layer === center.layer &&
-        Math.abs(t.row - center.row) <= 1 && Math.abs(t.col - center.col) <= 1;
+        Math.abs(t.x - center.x) <= 2 && Math.abs(t.y - center.y) <= 2;
     });
     cleared = this.removeTilesPairSafe(cluster);
     return { points: 10, cleared: cleared };
@@ -576,13 +702,15 @@ Game.prototype.useShuffle = function () {
 };
 
 return {
-  ANIMALS: ANIMALS, BIRDS: BIRDS, TILE_TYPES: TILE_TYPES, SPECIALS: SPECIALS,
+  ANIMALS: ANIMALS, BIRDS: BIRDS, FRUITS: FRUITS, NATURE: NATURE,
+  TILE_TYPES: TILE_TYPES, SPECIALS: SPECIALS,
   LEVELS: LEVELS, levelDef: levelDef, LEVEL_LAYOUTS: LEVEL_LAYOUTS,
-  gridCells: gridCells,
+  SHAPE_VARIANTS: SHAPE_VARIANTS, shapeCells: shapeCells,
   buildCells: buildCells, buildPairs: buildPairs, dealLevel: dealLevel,
   timeLimitForLevel: timeLimitForLevel,
   specialPairsForLevel: specialPairsForLevel,
   typesUsedForLevel: typesUsedForLevel,
-  cellIsFree: cellIsFree, mulberry32: mulberry32, Game: Game
+  cellIsFree: cellIsFree, cellIsCovered: cellIsCovered,
+  mulberry32: mulberry32, Game: Game
 };
 });

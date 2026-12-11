@@ -267,13 +267,19 @@
       tray.appendChild(slot);
     }
   }
-  function tileEl(tile, inTray) {
+  function tileEl(tile, inTray, state) {
     var d = el('div', 'tile' + (tile.kind === 'special' ? ' special' : ''));
     d.dataset.id = tile.id;
     var face = el('span', 'tile-face', tile.emoji);
     d.appendChild(face);
     if (!inTray && game) {
-      if (!game.isFree(tile)) d.classList.add('blocked');
+      var free = state ? state.free : game.isFree(tile);
+      var covered = state ? state.covered : game.isCovered(tile);
+      /* Covered = overlapped from above: face dimmed/hidden so the
+         player cannot read what is underneath (suspense). A tile that
+         is only side-blocked (top layer interior) stays readable. */
+      if (covered) d.classList.add('covered');
+      if (!free) d.classList.add('blocked');
       else d.classList.add('free');
       if (game.deleteArmed) d.classList.add('deletable');
     }
@@ -284,25 +290,27 @@
     board.innerHTML = '';
     if (!game) return;
     var def = game.def;
-    var rows = def.rows, cols = def.cols, maxLayer = def.layers - 1;
-    /* Tiles keep the v1.0 size: 46x56px, FIXED on every level (never
-       shrunk to fit more tiles). The grid is identical on every layer,
-       stacked directly like bricks; each upper layer is shifted a few
-       px up-left (SHIFT/LIFT) so the stack reads as 3D depth and the
-       buried tiles peek out. z-index puts higher layers on top. */
+    /* Small tiles (46x56px) in a STAGGERED styled stack (v1.2):
+       tile.x/tile.y are half-tile units; odd layers sit half a tile
+       right and down, straddling the seams below, Mahjong-style.
+       Board extent includes that half-tile offset. z-index puts
+       higher layers on top. */
     var TILE_W = 46, TILE_H = 56, PITCH_X = 49, PITCH_Y = 59;
-    var SHIFT = 4, LIFT = 5;
-    board.style.width = ((cols - 1) * PITCH_X + TILE_W + maxLayer * SHIFT) + 'px';
-    board.style.height = ((rows - 1) * PITCH_Y + TILE_H + maxLayer * LIFT) + 'px';
+    board.style.width = ((def.cols - 0.5) * PITCH_X + TILE_W) + 'px';
+    board.style.height = ((def.rows - 0.5) * PITCH_Y + TILE_H) + 'px';
     board.classList.toggle('delete-mode', game.deleteArmed);
+    var occupied = game.occupiedSet();
     game.board.forEach(function (tile) {
-      var d = tileEl(tile, false);
+      var d = tileEl(tile, false, {
+        free: L.cellIsFree(tile.x, tile.y, tile.layer, occupied),
+        covered: L.cellIsCovered(tile.x, tile.y, tile.layer, occupied)
+      });
       d.style.width = TILE_W + 'px';
       d.style.height = TILE_H + 'px';
-      d.style.left = (tile.col * PITCH_X + (maxLayer - tile.layer) * SHIFT) + 'px';
-      d.style.top = (tile.row * PITCH_Y + (maxLayer - tile.layer) * LIFT) + 'px';
+      d.style.left = (tile.x / 2 * PITCH_X) + 'px';
+      d.style.top = (tile.y / 2 * PITCH_Y) + 'px';
       d.style.fontSize = '30px';
-      d.style.zIndex = tile.layer + 1;
+      d.style.zIndex = tile.layer * 100 + tile.row;
       d.addEventListener('click', function () { onTileTap(tile.id); });
       board.appendChild(d);
     });
@@ -549,8 +557,8 @@
     var box = el('div');
     box.appendChild(popupTitle('❓ How to Play'));
     var lines = [
-      '👆 Tap a tile to move it into the tray on top.',
-      '🎯 When 2 IDENTICAL animals/birds are in the tray, they disappear and you score points!',
+      '👆 Tap a bright tile to move it into the tray on top. Dim tiles are covered — remove the tiles above them first!',
+      '🎯 When 2 IDENTICAL tiles are in the tray, they disappear and you score points!',
       '🧺 The tray has only 6 slots — if it fills up with no match, the level fails (use Chance to rescue it).',
       '🏆 Clear ALL tiles from the board to win the level.',
       '🧲💣⭐⚡🌈 Special tiles: match 2 identical ones for a bonus power!',

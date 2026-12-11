@@ -95,7 +95,7 @@ h1.game-title {
 }
 #boardWrap {
   display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(180deg, #2e8b57, #1f6b41);
+  background: radial-gradient(circle at 50% 32%, #37a86c 0%, #2e8b57 45%, #1c5c38 100%);
   border-radius: 18px; padding: 10px; position: relative;
   box-shadow: inset 0 4px 14px rgba(0,0,0,.35);
 }
@@ -113,20 +113,30 @@ h1.game-title {
   filter: drop-shadow(0 4px 6px rgba(0,0,0,.3)); pointer-events: none;
 }
 #board { position: relative; }
-/* Brick tiles at the v1.0 size (46x56px, fixed in game.js on every
-   level — never shrunk) — ivory Mahjong look, gold border. */
+/* Small staggered tiles (46x56px, fixed in game.js) — ivory
+   Mahjong look, gold border, deep shadow so the offset stack reads
+   as layers. Free tiles are bright with a white ring; covered tiles
+   (overlapped from above) are greyed with the face hidden, so the
+   player cannot read what is underneath. */
 .tile {
   position: absolute; border-radius: 8px;
   background: linear-gradient(180deg, #fffdf5, #f3e6c8);
   border: 2px solid #d4a437;
-  box-shadow: 0 3px 0 #b98a1e, 0 5px 8px rgba(0,0,0,.3);
+  box-shadow: 0 4px 0 #b98a1e, 0 7px 10px rgba(0,0,0,.35);
   display: flex; align-items: center; justify-content: center;
-  cursor: pointer; transition: transform .08s ease, opacity .15s ease;
+  cursor: pointer; transition: transform .08s ease, opacity .15s ease, filter .15s ease;
 }
-.tile.free { box-shadow: 0 3px 0 #b98a1e, 0 5px 8px rgba(0,0,0,.3), 0 0 0 2px rgba(255,255,255,.65); }
+.tile.free { box-shadow: 0 4px 0 #b98a1e, 0 7px 10px rgba(0,0,0,.35), 0 0 0 2px rgba(255,255,255,.7); }
 .tile.free:active { transform: scale(.92); }
-.tile.blocked { opacity: .45; cursor: default; }
+.tile.blocked { cursor: default; }
+.tile.covered {
+  background: linear-gradient(180deg, #b9b3c9, #8f8aa3);
+  border-color: #7d7694;
+  box-shadow: 0 2px 0 #6f6884, 0 3px 6px rgba(0,0,0,.3);
+}
+.tile.covered .tile-face { opacity: .2; filter: grayscale(85%) brightness(.7); }
 .tile.special { border-color: #9b59d0; background: linear-gradient(180deg, #fdf3ff, #ecd9f7); }
+.tile.special.covered { background: linear-gradient(180deg, #a99bc0, #7e7398); border-color: #6a5f86; }
 .tile.deletable { outline: 3px solid #ff5a5a; outline-offset: 1px; }
 .tile-face { line-height: 1; pointer-events: none; }
 .tray-slot .tile { position: static; width: 42px !important; height: 52px !important; font-size: 26px !important; }
