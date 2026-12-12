@@ -38,13 +38,13 @@ jobs:
           # Clear stale assets first so removed files (e.g. the old
           # lady.webp) never linger in the APK.
           rm -f android/app/src/main/assets/game/*
-          cp game/index.html game/style.css game/logic.js game/game.js game/fairy.js game/icon.webp android/app/src/main/assets/game/
+          cp game/index.html game/style.css game/logic.js game/game.js game/icon.webp android/app/src/main/assets/game/
           # Lady video (transparent WebM from Muhammad's video, background
           # removed by the parent). Optional until it arrives: copy only
           # if present, never fail the build when it is absent — the lady
           # slot in the game hides gracefully without it.
           if [ -f game/lady.webm ]; then
-            cp game/lady.webm android/app/src/main/assets/game/
+
             echo "lady.webm copied into app assets"
           else
             echo "game/lady.webm not present yet — building without the lady video"
