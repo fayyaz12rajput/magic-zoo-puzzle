@@ -131,6 +131,23 @@
     save.sfxOn = on; persist();
     updateAudioButtons();
   }
+  /* App background/foreground (Muhammad, Dec 12 2026): music must STOP
+     when the player leaves the app and only play inside it. The Android
+     wrapper calls these from onPause/onResume; visibilitychange is a
+     backup for browsers. */
+  window.MagicZooPauseAudio = function () {
+    stopMusic();
+    if (actx && actx.suspend) actx.suspend();
+  };
+  window.MagicZooResumeAudio = function () {
+    if (actx && actx.resume) actx.resume();
+    if (save.musicOn) startMusic();
+  };
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) window.MagicZooPauseAudio();
+    else window.MagicZooResumeAudio();
+  });
+
   /* First tap anywhere unlocks audio (autoplay policy) + starts music. */
   document.addEventListener('pointerdown', function once() {
     ensureAudio();
