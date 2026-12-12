@@ -11,8 +11,8 @@ android {
         applicationId = "com.magiczoo.puzzle"
         minSdk = 24
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
     }
 
     // Release signing with a fixed keystore (passed as Gradle properties from
