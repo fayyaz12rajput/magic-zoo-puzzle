@@ -18,10 +18,18 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import android.webkit.JavascriptInterface
+import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.FullScreenContentCallback
+import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -40,7 +48,8 @@ import java.net.URL
  * "Update Now" opens the update link, and pressing Back closes the game
  * ("Please install the new version to continue playing").
  *
- * No ads, no accounts, no in-app purchases, no personal-data collection.
+ * Ads: AdMob banner + interstitial + rewarded (v1.4/v1.5). No accounts,
+ * no in-app purchases.
  * No loading spinner anywhere: the local game renders as soon as the
  * WebView is ready.
  */
@@ -51,13 +60,17 @@ class MainActivity : AppCompatActivity() {
         const val VERSION_URL =
             "https://raw.githubusercontent.com/fayyaz12rajput/magic-zoo-puzzle/main/version.json"
         const val CHECK_TIMEOUT_MS = 3000
-        // AdMob banner ad unit "Magic Zoo Banner" (Dec 11 2026).
+        // AdMob ad units (Dec 11-12 2026): Banner, Interstitial, Rewarded.
         const val BANNER_AD_UNIT_ID = "ca-app-pub-7211548122441212/8096213798"
+        const val INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-7211548122441212/6505900145"
+        const val REWARDED_AD_UNIT_ID = "ca-app-pub-7211548122441212/4180612991"
     }
 
     private lateinit var webView: WebView
     private lateinit var errorView: View
     private var adView: AdView? = null
+    private var interstitialAd: InterstitialAd? = null
+    private var rewardedAd: RewardedAd? = null
 
     private var updateCheckRunning = false
     private var updateDialogShowing = false
@@ -79,6 +92,8 @@ class MainActivity : AppCompatActivity() {
 
         setupWebView()
         setupBannerAd()
+        loadInterstitialAd()
+        loadRewardedAd()
 
         // Back button: let the game handle it first (close a popup, show
         // the exit confirm). The game answers 'handled' or 'exit'.
@@ -161,6 +176,8 @@ class MainActivity : AppCompatActivity() {
         settings.setSupportZoom(false)
         settings.builtInZoomControls = false
 
+        webView.addJavascriptInterface(AdsBridge(), "AndroidAds")
+
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
                 view: WebView,
@@ -197,6 +214,101 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** JS bridge: game calls AndroidAds.showInterstitial() every 3rd
+        level end and AndroidAds.showRewarded() from the home-screen
+        "Watch Ad +3 Lifelines" button. Reward is granted back into the
+        game via window.MagicZooReward(). */
+    inner class AdsBridge {
+        @JavascriptInterface
+        fun showInterstitial() {
+            runOnUiThread {
+                val ad = interstitialAd
+                if (ad != null) {
+                    ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                        override fun onAdDismissedFullScreenContent() {
+                            interstitialAd = null
+                            loadInterstitialAd()
+                        }
+                        override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                            interstitialAd = null
+                            loadInterstitialAd()
+                        }
+                    }
+                    ad.show(this@MainActivity)
+                } else {
+                    loadInterstitialAd()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun showRewarded() {
+            runOnUiThread {
+                val ad = rewardedAd
+                if (ad != null) {
+                    ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                        override fun onAdDismissedFullScreenContent() {
+                            rewardedAd = null
+                            loadRewardedAd()
+                        }
+                        override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                            rewardedAd = null
+                            loadRewardedAd()
+                            webView.evaluateJavascript(
+                                "window.MagicZooRewardUnavailable && window.MagicZooRewardUnavailable()",
+                                null
+                            )
+                        }
+                    }
+                    ad.show(this@MainActivity) {
+                        webView.evaluateJavascript(
+                            "window.MagicZooReward && window.MagicZooReward()",
+                            null
+                        )
+                    }
+                } else {
+                    loadRewardedAd()
+                    webView.evaluateJavascript(
+                        "window.MagicZooRewardUnavailable && window.MagicZooRewardUnavailable()",
+                        null
+                    )
+                }
+            }
+        }
+    }
+
+    private fun loadInterstitialAd() {
+        InterstitialAd.load(
+            this,
+            INTERSTITIAL_AD_UNIT_ID,
+            AdRequest.Builder().build(),
+            object : InterstitialAdLoadCallback() {
+                override fun onAdLoaded(ad: InterstitialAd) {
+                    interstitialAd = ad
+                }
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    interstitialAd = null
+                }
+            }
+        )
+    }
+
+    private fun loadRewardedAd() {
+        RewardedAd.load(
+            this,
+            REWARDED_AD_UNIT_ID,
+            AdRequest.Builder().build(),
+            object : RewardedAdLoadCallback() {
+                override fun onAdLoaded(ad: RewardedAd) {
+                    rewardedAd = ad
+                }
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    rewardedAd = null
+                }
+            }
+        )
     }
 
     private fun openExternally(url: String) {
