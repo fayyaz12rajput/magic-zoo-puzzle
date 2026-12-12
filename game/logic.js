@@ -157,18 +157,19 @@ var SHAPE_VARIANTS = {
   34: [[5, 6, 6, 6, 6, 5], [6, 6, 5, 5, 6, 6], [4, 6, 6, 6, 6, 6]]
 };
 /* Per-level footprint bands: shape size (tiles per layer) x layers.
-   Counts: L1=60, L10=72, L26=120, L30=136, L56=170 — even and
-   non-decreasing. Max 6 cols / 6 rows so 46px tiles plus the
-   half-tile layer offset still fit a 360px phone. */
+   HARDER from v1.5 (Muhammad, Dec 12 2026): every band one step up so
+   players use more lifelines. Counts: L1=72, L10=90, L26=136,
+   L30=150, L56=170 — even and non-decreasing. Max 6 cols / 6 rows so
+   46px tiles plus the half-tile layer offset still fit a 360px phone. */
 var LEVEL_LAYOUTS = (function () {
   var bands = [
-    { to: 7,  shape: 20, layers: 3 },  /* L1-7   = 60  */
-    { to: 13, shape: 24, layers: 3 },  /* L8-13  = 72  */
-    { to: 18, shape: 30, layers: 3 },  /* L14-18 = 90  */
-    { to: 24, shape: 24, layers: 4 },  /* L19-24 = 96  */
-    { to: 29, shape: 30, layers: 4 },  /* L25-29 = 120 */
-    { to: 37, shape: 34, layers: 4 },  /* L30-37 = 136 */
-    { to: 46, shape: 30, layers: 5 },  /* L38-46 = 150 */
+    { to: 7,  shape: 24, layers: 3 },  /* L1-7   = 72  */
+    { to: 13, shape: 30, layers: 3 },  /* L8-13  = 90  */
+    { to: 18, shape: 24, layers: 4 },  /* L14-18 = 96  */
+    { to: 24, shape: 30, layers: 4 },  /* L19-24 = 120 */
+    { to: 29, shape: 34, layers: 4 },  /* L25-29 = 136 */
+    { to: 37, shape: 30, layers: 5 },  /* L30-37 = 150 */
+    { to: 46, shape: 34, layers: 5 },  /* L38-46 = 170 */
     { to: 56, shape: 34, layers: 5 }   /* L47-56 = 170 */
   ];
   var out = [];
@@ -203,10 +204,10 @@ function shapeCells(shape, layers) {
 }
 /* ---------------- Level definitions (56) ---------------- */
 function timeLimitForLevel(n) {
-  if (n <= 10) return 300;   /* 5 min */
-  if (n <= 26) return 600;   /* 10 min */
-  if (n <= 46) return 1200;  /* 20 min */
-  return 3600;               /* 60 min */
+  if (n <= 10) return 240;   /* 4 min  (v1.5 harder) */
+  if (n <= 26) return 480;   /* 8 min  */
+  if (n <= 46) return 900;   /* 15 min */
+  return 2700;               /* 45 min */
 }
 function specialPairsForLevel(n) {
   if (n < 3) return 0;

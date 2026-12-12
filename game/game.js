@@ -151,18 +151,6 @@
 
   /* ---------------- Game state ---------------- */
   var game = null;       /* current L.Game instance */
-  var ladyHome = null, ladyMini = null; /* lady video slots (fairy.js) */
-  function initLadies() {
-    /* The lady is a transparent-background video (game/lady.webm,
-       supplied from Muhammad's video). If the file is not there yet,
-       the slots hide gracefully — the game still works, just no lady. */
-    try {
-      if (typeof window.createLady === 'function') {
-        ladyHome = window.createLady($('ladyHome'));
-        ladyMini = window.createLady($('ladyMini'));
-      }
-    } catch (e) { ladyHome = null; ladyMini = null; }
-  }
   var currentLevel = 1;
   var timerInterval = null;
   var remainingSeconds = 0;
@@ -354,11 +342,44 @@
     $('musicToggle').textContent = save.musicOn ? '🎵 Music: On' : '🎵 Music: Off';
     $('sfxToggle').textContent = save.sfxOn ? '🔊 Sound: On' : '🔊 Sound: Off';
   }
-  function ladyCheer() {
-    /* The lady cheers on a match: a happy pulse (fairy.js). */
-    if (ladyMini && ladyMini.cheer) ladyMini.cheer();
-    if (ladyHome && ladyHome.cheer) ladyHome.cheer();
+
+  /* ---------------- Ads (native bridge, v1.5) ----------------
+     Banner is native, below the WebView. Interstitial: every 3rd
+     level end (win or fail). Rewarded: home button, +3 lifelines. */
+  function maybeShowInterstitial() {
+    try {
+      var n = (parseInt(localStorage.getItem('magicZooLevelEnds') || '0', 10) || 0) + 1;
+      localStorage.setItem('magicZooLevelEnds', String(n));
+      if (n % 3 === 0 && window.AndroidAds && AndroidAds.showInterstitial) {
+        AndroidAds.showInterstitial();
+      }
+    } catch (e) { /* ads never break the game */ }
   }
+  window.MagicZooReward = function () {
+    save.lifelines.chance += 3;
+    save.lifelines.delete += 3;
+    save.lifelines.shuffle += 3;
+    if (game) {
+      game.lifelines.chance += 3;
+      game.lifelines.delete += 3;
+      game.lifelines.shuffle += 3;
+    }
+    persist();
+    renderLifelines();
+    sfx('win');
+  };
+  function showInfoPopup(text) {
+    var box = el('div', 'popup-box');
+    box.appendChild(popupTitle(text));
+    var row = el('div', 'popup-row');
+    row.appendChild(popupBtn('OK', 'primary', function () { closePopup(); }));
+    box.appendChild(row);
+    popupOpen = 'info';
+    openPopup(box);
+  }
+  window.MagicZooRewardUnavailable = function () {
+    showInfoPopup('📺 No ad available right now. Please try again in a little while.');
+  };
 
   /* ---------------- Gameplay actions ---------------- */
   function syncLifelinesToSave() {
@@ -376,7 +397,7 @@
       if (ev.type === 'tap') sfx('tap');
     });
     if (special) sfx('special');
-    else if (matched) { sfx('match'); ladyCheer(); }
+    else if (matched) { sfx('match'); }
   }
   function onTileTap(id) {
     if (!game || game.status !== 'playing' || paused) return;
@@ -401,11 +422,12 @@
     /* progress + rewards */
     if (currentLevel < 56) save.unlocked = Math.max(save.unlocked, currentLevel + 1);
     save.stars[currentLevel] = Math.max(save.stars[currentLevel] || 0, stars);
-    save.lifelines.chance += 2;
-    save.lifelines.delete += 2;
-    save.lifelines.shuffle += 2;
+    save.lifelines.chance += 1;
+    save.lifelines.delete += 1;
+    save.lifelines.shuffle += 1;
     persist();
     showWinPopup(stars);
+    maybeShowInterstitial();
   }
   function doChance() {
     if (!game) return;
@@ -480,6 +502,7 @@
     openPopup(box);
   }
   function showFailPopup(reason) {
+    maybeShowInterstitial();
     popupOpen = 'fail';
     var box = el('div');
     box.appendChild(popupTitle(reason === 'time' ? '⏰ Time\'s Up!' : '😢 Tray Full!'));
@@ -563,7 +586,8 @@
       '🏆 Clear ALL tiles from the board to win the level.',
       '🧲💣⭐⚡🌈 Special tiles: match 2 identical ones for a bonus power!',
       '↩️ Chance takes 2 tiles back • ❌ Delete removes a tile • 🔀 Shuffle mixes the board.',
-      '⏱ Beat the timer — it runs out, the level fails. Pause anytime to rest!'
+      '⏱ Beat the timer — it runs out, the level fails. Pause anytime to rest!',
+      '📺 Need more lifelines? Tap Watch Ad on the home screen for +3 of each!'
     ];
     var ul = el('ul', 'how-list');
     lines.forEach(function (t) { ul.appendChild(el('li', '', t)); });
@@ -586,6 +610,11 @@
       showDailyGiftPopup();
     });
     $('howBtn').addEventListener('click', function () { sfx('click'); showHowPopup(); });
+    $('rewardedBtn').addEventListener('click', function () {
+      sfx('click');
+      if (window.AndroidAds && AndroidAds.showRewarded) AndroidAds.showRewarded();
+      else showInfoPopup('📺 Ads are only available in the Magic Zoo app.');
+    });
     $('privacyBtn').addEventListener('click', function () {
       sfx('click');
       window.open(PRIVACY_URL, '_blank');
@@ -610,7 +639,6 @@
       if (e.target === $('overlay') && popupOpen === 'how') closePopup();
     });
     window.addEventListener('resize', function () { if (game) renderBoard(); });
-    initLadies(); /* lady video mascot (Home + in-game bottom) */
     showHome();
     if (save.musicOn) { /* music starts on first tap (autoplay policy) */ }
   }
