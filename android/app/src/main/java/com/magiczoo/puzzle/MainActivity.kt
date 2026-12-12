@@ -19,7 +19,10 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import android.webkit.JavascriptInterface
+import android.os.Handler
+import android.os.Looper
 import com.google.android.gms.ads.AdError
+import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
@@ -122,11 +125,20 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        // Music only inside the app (Muhammad, Dec 12 2026).
+        webView.evaluateJavascript(
+            "window.MagicZooResumeAudio && window.MagicZooResumeAudio()", null
+        )
         adView?.resume()
         checkForUpdate()
     }
 
     override fun onPause() {
+        // Stop background music BEFORE pausing the WebView, so the
+        // JavaScript actually runs. Music must not play outside the app.
+        webView.evaluateJavascript(
+            "window.MagicZooPauseAudio && window.MagicZooPauseAudio()", null
+        )
         adView?.pause()
         webView.onPause()
         super.onPause()
@@ -156,6 +168,16 @@ class MainActivity : AppCompatActivity() {
         )
         container.addView(ad)
         adView = ad
+        // Retry when no ad fills (limited serving on a new app means
+        // early requests often fail; without retry the footer would stay
+        // empty until the app restarts). Muhammad, Dec 12 2026.
+        ad.adListener = object : AdListener() {
+            override fun onAdFailedToLoad(error: LoadAdError) {
+                Handler(Looper.getMainLooper()).postDelayed({
+                    adView?.loadAd(AdRequest.Builder().build())
+                }, 30_000)
+            }
+        }
         ad.loadAd(AdRequest.Builder().build())
     }
 
@@ -290,6 +312,9 @@ class MainActivity : AppCompatActivity() {
                 }
                 override fun onAdFailedToLoad(error: LoadAdError) {
                     interstitialAd = null
+                    Handler(Looper.getMainLooper()).postDelayed(
+                        { loadInterstitialAd() }, 30_000
+                    )
                 }
             }
         )
@@ -306,6 +331,9 @@ class MainActivity : AppCompatActivity() {
                 }
                 override fun onAdFailedToLoad(error: LoadAdError) {
                     rewardedAd = null
+                    Handler(Looper.getMainLooper()).postDelayed(
+                        { loadRewardedAd() }, 30_000
+                    )
                 }
             }
         )
