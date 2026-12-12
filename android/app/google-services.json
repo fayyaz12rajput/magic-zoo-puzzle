@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "172595877879",
+    "project_id": "magic-zoo-cdd30",
+    "storage_bucket": "magic-zoo-cdd30.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:172595877879:android:d8f86bf887b7b7217800f2",
+        "android_client_info": {
+          "package_name": "com.magiczoo.puzzle"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDHjHWTkRFY1NEqMEiuSEwqh3soqzNb6ks"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
